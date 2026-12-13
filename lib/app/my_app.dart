@@ -84,6 +84,9 @@ ThemeData buildThemeData({required ColorScheme colorScheme}) {
         TargetPlatform.iOS: SystemBarsPageTransitionsBuilder(
           CupertinoPageTransitionsBuilder(),
         ),
+        TargetPlatform.ohos: SystemBarsPageTransitionsBuilder(
+          CupertinoPageTransitionsBuilder(),
+        ),
         TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
         TargetPlatform.windows: ZoomPageTransitionsBuilder(
           allowSnapshotting: false,

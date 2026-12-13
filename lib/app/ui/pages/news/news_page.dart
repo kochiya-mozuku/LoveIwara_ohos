@@ -752,6 +752,7 @@ class _NewsListCardState extends State<_NewsListCard> {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
       case TargetPlatform.iOS:
+      case TargetPlatform.ohos:
       case TargetPlatform.fuchsia:
         return false;
       case TargetPlatform.linux:

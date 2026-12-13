@@ -4,9 +4,44 @@ part of 'local_home_page.dart';
 ///
 /// 从 `local_home_page.dart` 原样搬出，只为把那个文件拆小。
 extension _LocalHomeData on _LocalHomePageState {
+  /// 纯血鸿蒙下将「文件目录」固定为 `本设备/Download/ohos.ranamycin.iwara/`。
+  Future<void> _ensureOhosFixedFolderSource() async {
+    try {
+      final dirPath = await DownloadPathService.to.getDefaultDownloadPath();
+      if (dirPath.isEmpty || !mounted) return;
+      final existing = _repository.getSource(
+        _LocalHomePageState._ohosFixedSourceId,
+      );
+      if (existing != null && existing.path == dirPath) {
+        if (mounted) _reloadSources();
+        return;
+      }
+      final source = LocalMediaSource(
+        id: _LocalHomePageState._ohosFixedSourceId,
+        kind: LocalMediaSourceKind.directory,
+        displayName: '本设备/Download/ohos.ranamycin.iwara',
+        path: dirPath,
+        mediaKinds: LocalMediaKinds.both,
+        sortOrder: 0,
+        createdAt: existing?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
+      );
+      _repository.upsertSource(source);
+      if (!mounted) return;
+      _reloadSources();
+      unawaited(_scan(source));
+    } catch (e) {
+      LogUtils.w('初始化鸿蒙固定目录来源失败: $e', _LocalHomePageState._tag);
+    }
+  }
+
   void _reloadSources() {
     if (!mounted) return;
-    final sources = _repository.getSources();
+    final allSources = _repository.getSources();
+    final sources = _LocalHomePageState._isOhos
+        ? allSources
+            .where((s) => s.id == _LocalHomePageState._ohosFixedSourceId)
+            .toList()
+        : allSources;
     final stats =
         <String, ({String? cover, int videos, int images, int folders})>{};
     for (final source in sources) {

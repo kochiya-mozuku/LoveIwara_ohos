@@ -6,7 +6,9 @@ import 'dart:io';
 import 'dart:ui' show Canvas, PaintingStyle, Picture, PictureRecorder, Rect;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/scheduler.dart' show FrameTiming, TimingsCallback;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:i_iwara/app/services/config_service.dart';
@@ -48,6 +50,16 @@ void main(List<String> args) {
 
       // 确保Flutter初始化
       WidgetsFlutterBinding.ensureInitialized();
+      // 鸿蒙高刷屏（120Hz）触摸采样与 VSync 存在相位差，开启手势重采样可消除滑动拖影与微抖动；
+      // 同时开启鸿蒙原生 DVsync 缓冲以稳定帧节奏。
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.ohos) {
+        GestureBinding.instance.resamplingEnabled = true;
+        unawaited(
+          const MethodChannel('flutter/nativevsync')
+              .invokeMethod<void>('isEnable', const {'isEnable': true})
+              .catchError((Object _) {}),
+        );
+      }
       StartupTrace.mark('binding');
 
       // 日志初始化 - 仅初始化基本功能，不依赖数据库
@@ -786,7 +798,10 @@ void configureImageCache() {
   // （按 2× 尺寸，约 25KB）两条，约 50 张卡就满了，此时才用掉二十几 MB，
   // 往回滑就要从磁盘重新读取、解码，期间先露出占位。放宽条数不抬高内存峰值。
   PaintingBinding.instance.imageCache.maximumSize = 1000;
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024;
+  PaintingBinding.instance.imageCache.maximumSizeBytes =
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.ohos)
+      ? 128 * 1024 * 1024
+      : 50 * 1024 * 1024;
 
   // 预热渲染管道
   WidgetsBinding.instance.addPostFrameCallback((_) {

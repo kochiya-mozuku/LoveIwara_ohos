@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:i_iwara/app/services/config_service.dart';
@@ -920,9 +922,10 @@ class PlayerSettingsWidget extends StatelessWidget {
                 },
               );
             }),
-          // 回桌面自动进小窗（仅安卓手机/平板，默认关）。头显上画中画不可用，
-          // 开着也什么都不会发生，所以连条目一起不显示。
-          if (GetPlatform.isAndroid && !DeviceFormFactorUtils.isXrDevice)
+          // 回桌面自动进小窗（安卓与纯血鸿蒙手机/平板，默认关；关闭时鸿蒙切后台最小化到实况窗与播控中心）。
+          if ((GetPlatform.isAndroid ||
+                  (!kIsWeb && Platform.operatingSystem == 'ohos')) &&
+              !DeviceFormFactorUtils.isXrDevice)
             _switchTile(
               context: context,
               iconData: Icons.picture_in_picture_alt,

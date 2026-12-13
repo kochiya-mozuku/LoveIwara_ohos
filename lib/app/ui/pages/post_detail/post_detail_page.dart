@@ -41,7 +41,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
   late PostDetailController detailController;
   late CommentController commentController;
   late String uniqueTag;
-  String _postHeroTag(String id) => 'post-card-$id';
 
   final ScrollController _scrollController = ScrollController();
 
@@ -332,7 +331,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           topPadding: effectiveTopPadding,
                           isWideLayout: isWideLayout,
                           availableWideHeight: availableWideHeight,
-                          heroTag: _postHeroTag(postId),
                         ),
                       ),
                     ),
@@ -399,9 +397,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                               showContentCard: false,
                                               includeTopSpacing: false,
                                               horizontalPadding: 0,
-                                              overviewHeroTag: _postHeroTag(
-                                                postId,
-                                              ),
                                             ),
                                             _buildCommentEntrySection(
                                               context,
@@ -449,7 +444,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                     controller: detailController,
                                     commentCount: commentCount,
                                     includeTopSpacing: false,
-                                    overviewHeroTag: _postHeroTag(postId),
                                   ),
                                   _buildCommentEntrySection(
                                     context,

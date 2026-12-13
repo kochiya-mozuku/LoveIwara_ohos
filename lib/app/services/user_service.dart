@@ -695,7 +695,7 @@ class UserService extends GetxService {
               data: data,
             );
 
-            // 智能修复：兼容扁平对象和嵌套对象结构
+            // 智能修复：兼容扁平对象、嵌套对象、空响应或纯状态消息结构
             final responseData = response.data;
             // 响应里到底有没有 hideSensitive：没有时 User.fromJson 会把它解析成
             // false，下面要保留本地值，否则改个昵称 / 通知开关就把「隐藏敏感
@@ -705,20 +705,28 @@ class UserService extends GetxService {
                 : null;
             final responseHasHideSensitive =
                 rawUser is Map && rawUser.containsKey('hideSensitive');
-            if (responseData != null) {
-              if (responseData['user'] != null) {
+            if (responseData is Map) {
+              if (responseData['user'] is Map) {
                 // 嵌套结构: {"user": {...}, "notifications": {...}}
-                updatedUser = User.fromJson(responseData['user']);
-                if (responseData['notifications'] != null) {
+                final userMap = Map<String, dynamic>.from(
+                  responseData['user'] as Map,
+                );
+                updatedUser = User.fromJson(userMap);
+                if (responseData['notifications'] is Map) {
                   updatedUser = updatedUser.copyWith(
                     notifications: UserNotifications.fromJson(
-                      responseData['notifications'],
+                      Map<String, dynamic>.from(
+                        responseData['notifications'] as Map,
+                      ),
                     ),
                   );
                 }
-              } else {
+              } else if (responseData['id'] != null &&
+                  responseData['id'].toString().isNotEmpty) {
                 // 扁平结构: 直接就是 User 对象
-                updatedUser = User.fromJson(responseData);
+                updatedUser = User.fromJson(
+                  Map<String, dynamic>.from(responseData),
+                );
               }
             }
 
@@ -733,18 +741,46 @@ class UserService extends GetxService {
                     currentUser.value?.notifications,
                 hideSensitive: responseHasHideSensitive
                     ? updatedUser.hideSensitive
-                    : currentUser.value?.hideSensitive,
+                    : (hideSensitive ?? currentUser.value?.hideSensitive),
               );
 
+              currentUser.value = updatedUser;
+              await _saveCachedUserData(updatedUser);
+            } else if (currentUser.value != null && hideSensitive != null) {
+              updatedUser = currentUser.value!.copyWith(
+                hideSensitive: hideSensitive,
+              );
               currentUser.value = updatedUser;
               await _saveCachedUserData(updatedUser);
             }
           }
 
           return ApiResult.success(data: currentUser.value ?? updatedUser!);
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          final body = e.response?.data;
+          String? serverMsg;
+          if (body is Map) {
+            serverMsg =
+                body['message']?.toString() ?? body['error']?.toString();
+          } else if (body is String && body.trim().isNotEmpty) {
+            serverMsg = body.trim();
+          }
+          LogUtils.e(
+            '更新用户信息失败: status=$status, body=$body, type=${e.type}',
+            tag: _tag,
+            error: e,
+          );
+          final detail = [
+            if (status != null) 'HTTP $status',
+            if (serverMsg != null && serverMsg.isNotEmpty) serverMsg,
+          ].join(' - ');
+          return ApiResult.fail(
+            detail.isNotEmpty ? detail : t.errors.failedToOperate,
+          );
         } catch (e) {
-          LogUtils.e('更新用户信息失败', error: e);
-          return ApiResult.fail(t.errors.failedToOperate);
+          LogUtils.e('更新用户信息失败', tag: _tag, error: e);
+          return ApiResult.fail('${t.errors.failedToOperate} ($e)');
         }
       }
       return ApiResult.fail(t.errors.invalidParameter);

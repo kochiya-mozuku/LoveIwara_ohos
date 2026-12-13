@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:file_selector/file_selector.dart';
@@ -1174,6 +1175,15 @@ class DownloadPathService extends GetxService {
           );
         }
       }
+    } else if (!kIsWeb && Platform.operatingSystem == 'ohos') {
+      final ohosPublic = await _ohosPublicDownloadDirectory();
+      if (ohosPublic != null) {
+        await add(ohosPublic, DownloadLocationOptionRole.recommended);
+      }
+      await add(
+        await _appPrivateDownloadDirectory(),
+        DownloadLocationOptionRole.appPrivate,
+      );
     } else if (GetPlatform.isDesktop) {
       final downloads = await _systemDownloadsDirectory();
       if (downloads != null) {
@@ -1196,6 +1206,32 @@ class DownloadPathService extends GetxService {
     final root = await _androidPrimaryStorageRoot();
     if (root == null) return null;
     return path.posix.join(root, 'Download', publicFolderName);
+  }
+
+  static const MethodChannel _ohosDownloadDirChannel = MethodChannel(
+    'i_iwara/ohos_download_dir',
+  );
+  String? _cachedOhosPublicDownloadDir;
+
+  /// 纯血鸿蒙（HarmonyOS NEXT）公共下载目录：
+  /// 通过鸿蒙官方免弹窗 `DocumentPickerMode.DOWNLOAD` 获取应用公开下载目录
+  /// （`本设备/Download/<bundleName>`），直接保存到该目录下。
+  Future<String?> _ohosPublicDownloadDirectory() async {
+    if (_cachedOhosPublicDownloadDir != null) {
+      return _cachedOhosPublicDownloadDir;
+    }
+    try {
+      final baseDir = await _ohosDownloadDirChannel.invokeMethod<String>(
+        'getPublicDownloadDir',
+      );
+      if (baseDir != null && baseDir.isNotEmpty) {
+        _cachedOhosPublicDownloadDir = baseDir;
+        return baseDir;
+      }
+    } catch (e) {
+      LogUtils.w('获取鸿蒙公共下载目录失败: $e', 'DownloadPathService');
+    }
+    return null;
   }
 
   /// 格式化字节数为可读字符串
@@ -1304,6 +1340,9 @@ class DownloadPathService extends GetxService {
           final publicDir = await _androidPublicDownloadDirectory();
           if (publicDir != null) return publicDir;
         }
+      } else if (!kIsWeb && Platform.operatingSystem == 'ohos') {
+        final ohosPublic = await _ohosPublicDownloadDirectory();
+        if (ohosPublic != null) return ohosPublic;
       } else if (GetPlatform.isDesktop) {
         final downloads = await _systemDownloadsDirectory();
         if (downloads != null) return path.join(downloads, publicFolderName);

@@ -53,6 +53,7 @@ import 'package:i_iwara/common/anime4k_presets.dart';
 import 'package:i_iwara/common/constants.dart';
 import 'package:i_iwara/common/enums/media_enums.dart';
 import 'package:i_iwara/utils/android_pip.dart';
+import 'package:i_iwara/utils/ohos_media_session.dart';
 import 'package:i_iwara/utils/desktop_native_fullscreen.dart';
 import 'package:i_iwara/app/services/page_departure_guard.dart';
 import 'package:i_iwara/utils/live_players.dart';
@@ -1985,6 +1986,15 @@ class MyVideoStateController extends GetxController
             .overlayCountChanges
             .listen((_) => _syncPiPAutoEnter());
       }
+      if (OhosMediaSession.isSupported) {
+        _attachOhosMediaSession();
+        _pipAutoEnterSettingSubscription?.cancel();
+        _pipAutoEnterSettingSubscription = _configService
+            .settings[ConfigKey.AUTO_ENTER_PIP_ON_LEAVE_KEY]!
+            .listen((val) {
+              unawaited(OhosMediaSession.updateAutoPipEnabled(val == true));
+            });
+      }
 
       // 添加滚动监听器
       scrollController.addListener(_scrollListener);
@@ -3634,22 +3644,82 @@ class MyVideoStateController extends GetxController
       // abort（叠两个详情页再返回必现）。上游 mpv 46fe3cded0 才加了引用计数。
 
       // 设置硬件解码
-      bool enableHA = _configService[ConfigKey.ENABLE_HARDWARE_ACCELERATION];
-      if (enableHA) {
-        String hwdec = _configService[ConfigKey.HARDWARE_DECODING];
-        await platform.setProperty("hwdec", hwdec);
-        LogUtils.d('设置硬件解码: $hwdec', 'MyVideoStateController');
-      } else {
+      if (OhosMediaSession.isSupported) {
+        // fluttertpc_media_kit 自带的 libmpv.so.2 未编入 OH_VideoDecoder，
+        // 直接关闭无效的 mediacodec 探测并优化多核软解 + GPU 渲染与缓冲参数。
         await platform.setProperty("hwdec", "no");
-        LogUtils.d('禁用硬件解码', 'MyVideoStateController');
+        await platform.setProperty("vd-lavc-threads", "0");
+        await platform.setProperty("vd-lavc-fast", "yes");
+        await platform.setProperty("video-sync", "audio");
+        await platform.setProperty("framedrop", "vo");
+        await platform.setProperty("demuxer-max-bytes", "33554432");
+        await platform.setProperty("demuxer-max-back-bytes", "16777216");
+        LogUtils.d(
+          '已应用鸿蒙解码与缓冲优化 (threads=auto, fast=yes, buffer=32MB)',
+          'MyVideoStateController',
+        );
+      } else {
+        bool enableHA = _configService[ConfigKey.ENABLE_HARDWARE_ACCELERATION];
+        if (enableHA) {
+          String hwdec = _configService[ConfigKey.HARDWARE_DECODING];
+          await platform.setProperty("hwdec", hwdec);
+          LogUtils.d('设置硬件解码: $hwdec', 'MyVideoStateController');
+        } else {
+          await platform.setProperty("hwdec", "no");
+          LogUtils.d('禁用硬件解码', 'MyVideoStateController');
+        }
       }
     } catch (e) {
       LogUtils.e('应用播放器配置失败: $e', tag: 'MyVideoStateController', error: e);
     }
   }
 
+  StreamSubscription<dynamic>? _ohosVideoInfoSubscription;
+
+  void _attachOhosMediaSession() {
+    if (!OhosMediaSession.isSupported) return;
+    final info = videoInfo.value;
+    final autoPip =
+        _configService[ConfigKey.AUTO_ENTER_PIP_ON_LEAVE_KEY] == true;
+    OhosMediaSession.attachPlayer(
+      player: player,
+      videoController: videoController,
+      assetId: videoId ?? info?.id ?? 'loveiwara_video',
+      title: info?.title?.trim().isNotEmpty == true
+          ? info!.title!.trim()
+          : 'LoveIwara',
+      artist: info?.user?.name.trim().isNotEmpty == true
+          ? info!.user!.name.trim()
+          : (info?.user?.username ?? ''),
+      coverUrl: info?.thumbnailUrl,
+      autoPipEnabled: autoPip,
+    );
+    _ohosVideoInfoSubscription?.cancel();
+    _ohosVideoInfoSubscription = videoInfo.listen((v) {
+      if (_isDisposed || v == null) return;
+      final resolvedTitle = v.title?.trim().isNotEmpty == true
+          ? v.title!.trim()
+          : 'LoveIwara';
+      final resolvedArtist = v.user?.name.trim().isNotEmpty == true
+          ? v.user!.name.trim()
+          : (v.user?.username ?? '');
+      unawaited(
+        OhosMediaSession.updateMetadata(
+          assetId: videoId ?? v.id,
+          title: resolvedTitle,
+          artist: resolvedArtist,
+          durationMs: player.state.duration.inMilliseconds,
+          coverUrl: v.thumbnailUrl,
+        ),
+      );
+    });
+  }
+
   @override
   void onClose() {
+    _ohosVideoInfoSubscription?.cancel();
+    _ohosVideoInfoSubscription = null;
+    OhosMediaSession.detachPlayer(player);
     LogUtils.i('MyVideoStateController onClose 被调用', 'MyVideoStateController');
     LocalMediaDerivationService.maybe?.resumeBackground();
     _isDisposed = true;

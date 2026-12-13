@@ -97,3 +97,11 @@ __pycache__/
 # oreno3d 词库脚本的一次性运行产物（--changes 变更清单、迁移报告），重跑脚本即可再生
 /tool/data/oreno3d_tags/changes_*.json
 /tool/data/oreno3d_tags/migration_report.json
+
+# HarmonyOS local plugin overrides build/example artifacts
+packages/**/oh_modules/
+packages/**/.hvigor/
+packages/**/build/
+packages/**/example/
+packages/**/oh-package-lock.json5
+packages/**/BuildProfile.ets

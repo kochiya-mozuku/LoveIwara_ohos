@@ -355,7 +355,16 @@ class AppStartupCoordinator implements AppStartupRunner {
     final uploadService = await UploadService.getInstance();
     _registerDeferredSingleton<UploadService>(uploadService);
 
-    MediaKit.ensureInitialized();
+    try {
+      MediaKit.ensureInitialized();
+    } catch (e, stackTrace) {
+      LogUtils.e(
+        'MediaKit 初始化失败（若为鸿蒙端，请确认已将 libmpv.so.2 放入 ohos/entry/libs/arm64-v8a/）',
+        tag: '启动初始化',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
 
     final glslShaderService = await GlslShaderService().init();
     _registerDeferredSingleton<GlslShaderService>(glslShaderService);

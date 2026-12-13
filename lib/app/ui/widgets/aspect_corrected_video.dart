@@ -175,6 +175,9 @@ class _AspectCorrectedVideoState extends State<AspectCorrectedVideo> {
     controls: widget.controls,
     fit: fit,
     fill: widget.fill,
+    // 鸿蒙端已接入后台长时任务 + 实况窗 + 播控中心 / 画中画，切回桌面时不自动暂停。
+    pauseUponEnteringBackgroundMode:
+        defaultTargetPlatform != TargetPlatform.ohos,
   );
 
   @override

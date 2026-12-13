@@ -201,18 +201,21 @@ class _VideoCardListItemWidgetState extends State<VideoCardListItemWidget>
     );
     final bool enableHover = !widget.isMultiSelectMode && _isDesktopPlatform();
     final bool showHoverState = enableHover && _isHovering;
+    final bool isOhos = defaultTargetPlatform == TargetPlatform.ohos;
 
     final cardDecoration = BoxDecoration(
       borderRadius: radius,
-      boxShadow: [
-        BoxShadow(
-          color: theme.colorScheme.shadow.withValues(
-            alpha: showHoverState ? 0.2 : 0.08,
-          ),
-          blurRadius: showHoverState ? 18 : 8,
-          offset: Offset(0, showHoverState ? 8 : 3),
-        ),
-      ],
+      boxShadow: isOhos
+          ? null
+          : [
+              BoxShadow(
+                color: theme.colorScheme.shadow.withValues(
+                  alpha: showHoverState ? 0.2 : 0.08,
+                ),
+                blurRadius: showHoverState ? 18 : 8,
+                offset: Offset(0, showHoverState ? 8 : 3),
+              ),
+            ],
     );
 
     final cardContent = Material(
@@ -322,7 +325,7 @@ class _VideoCardListItemWidgetState extends State<VideoCardListItemWidget>
           )
         : Container(decoration: cardDecoration, child: cardContent);
 
-    return SizedBox(
+    final Widget cardShell = SizedBox(
       width: widget.width,
       child: MouseRegion(
         onEnter: enableHover
@@ -347,6 +350,7 @@ class _VideoCardListItemWidgetState extends State<VideoCardListItemWidget>
         ),
       ),
     );
+    return isOhos ? RepaintBoundary(child: cardShell) : cardShell;
   }
 
   /// 勾选层。给了 [VideoCardListItemWidget.selectionSource] 就让**这一层**去订阅

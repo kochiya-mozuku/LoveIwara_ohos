@@ -28,7 +28,6 @@ class _PostCardListItemWidgetState extends State<PostCardListItemWidget> {
 
   bool _isHovering = false;
   static const Duration _hoverAnimationDuration = Duration(milliseconds: 220);
-  String get _heroTag => 'post-card-${widget.post.id}';
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +35,7 @@ class _PostCardListItemWidgetState extends State<PostCardListItemWidget> {
     final radius = BorderRadius.circular(14);
     final enableHover = _isDesktopPlatform();
     final showHoverState = enableHover && _isHovering;
+    final isOhos = defaultTargetPlatform == TargetPlatform.ohos;
     final titleStyle = theme.textTheme.titleMedium?.copyWith(
       fontSize: _titleFontSize,
       fontWeight: FontWeight.w700,
@@ -51,19 +51,19 @@ class _PostCardListItemWidgetState extends State<PostCardListItemWidget> {
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             borderRadius: radius,
-            boxShadow: [
-              BoxShadow(
-                color: theme.colorScheme.shadow.withValues(
-                  alpha: showHoverState ? 0.2 : 0.08,
-                ),
-                blurRadius: showHoverState ? 18 : 8,
-                offset: Offset(0, showHoverState ? 8 : 3),
-              ),
-            ],
+            boxShadow: isOhos
+                ? null
+                : [
+                    BoxShadow(
+                      color: theme.colorScheme.shadow.withValues(
+                        alpha: showHoverState ? 0.2 : 0.08,
+                      ),
+                      blurRadius: showHoverState ? 18 : 8,
+                      offset: Offset(0, showHoverState ? 8 : 3),
+                    ),
+                  ],
           ),
-          child: Hero(
-            tag: _heroTag,
-            child: Material(
+          child: Material(
               color: Colors.transparent,
               borderRadius: radius,
               child: Ink(
@@ -144,7 +144,6 @@ class _PostCardListItemWidgetState extends State<PostCardListItemWidget> {
                 ),
               ),
             ),
-          ),
         ),
       ),
     );

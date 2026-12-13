@@ -15,6 +15,7 @@ import 'package:i_iwara/app/repositories/local_media_repository.dart';
 import 'package:i_iwara/app/routes/app_router.dart';
 import 'package:i_iwara/app/services/app_service.dart';
 import 'package:i_iwara/app/services/config_service.dart';
+import 'package:i_iwara/app/services/download_path_service.dart';
 import 'package:i_iwara/app/services/download_service.dart';
 import 'package:i_iwara/app/services/downloads_library_sync_service.dart';
 import 'package:i_iwara/app/services/ios_folder_picker_service.dart';
@@ -102,13 +103,15 @@ class _LocalHomePageState extends State<LocalHomePage>
   /// 它原来是文件目录页顶上的一个区块，和下面的来源网格挤在一起，置顶多了就把
   /// 真正的来源压到屏幕外面。搬出来之后文件目录那一栏只剩「文件夹」一个区块。
   static const int _tabFolders = 0;
-  static const int _tabPinned = 1;
-  static const int _tabFavoriteVideos = 2;
-  static const int _tabAllVideos = 3;
-  static const int _tabAllImages = 4;
-  static const int _tabDownloadedVideos = 5;
-  static const int _tabDownloadedGalleries = 6;
-  static const int _tabCount = 7;
+  static const int _tabFavoriteVideos = 1;
+  static const int _tabAllVideos = 2;
+  static const int _tabAllImages = 3;
+  static const int _tabDownloadedVideos = 4;
+  static const int _tabDownloadedGalleries = 5;
+  static const int _tabCount = 6;
+  static const String _ohosFixedSourceId = 'ohos_fixed_download_dir';
+
+  static bool get _isOhos => !kIsWeb && Platform.operatingSystem == 'ohos';
 
   // ── 全库搜索 ────────────────────────────────────────────────────────────
   //
@@ -320,6 +323,9 @@ class _LocalHomePageState extends State<LocalHomePage>
     WidgetsBinding.instance.addObserver(this);
     _reloadSources();
     _reloadPinnedFolders();
+    if (_isOhos) {
+      unawaited(_ensureOhosFixedFolderSource());
+    }
     if (Get.isRegistered<LocalMediaScanService>()) {
       // ⛔ 一律 [rxEver]，不用 `ever`：这一页挂在 StatefulShellBranch 里，换账号 /
       // 重置内容时会整只重建，第二次订阅起 `ever` 就静默失聪（见 rx_ever.dart）。
@@ -557,10 +563,6 @@ class _LocalHomePageState extends State<LocalHomePage>
         scrollTop(_scrollController);
         _reloadSources();
         _reloadPinnedFolders();
-      case _tabPinned:
-        scrollTop(_pinnedScrollController);
-        _reloadSources();
-        _reloadPinnedFolders();
       case final index:
         final Object? state = _tabKeys[index]?.currentState;
         if (state is LocalTabRefreshable) state.scrollToTopAndReload();
@@ -706,10 +708,6 @@ class _LocalHomePageState extends State<LocalHomePage>
         icon: const Icon(Icons.folder_outlined),
       ),
       GlassSegmentItem(
-        label: slang.t.localMedia.browse.pinnedSection,
-        icon: const Icon(Icons.push_pin_outlined),
-      ),
-      GlassSegmentItem(
         label: slang.t.localMedia.tabFavoriteVideos,
         icon: const Icon(Icons.star_outline),
       ),
@@ -834,7 +832,6 @@ class _LocalHomePageState extends State<LocalHomePage>
             physics: const ClampingScrollPhysics(),
             children: [
               _buildResponsiveBody(context, headerExtent),
-              _buildPinnedTab(context, headerExtent),
               LocalMediaWall(
                 key: _tabKeys[_tabFavoriteVideos],
                 kind: LocalMediaItemKind.video,
@@ -847,7 +844,7 @@ class _LocalHomePageState extends State<LocalHomePage>
               LocalMediaWall(
                 key: _tabKeys[_tabAllVideos],
                 kind: LocalMediaItemKind.video,
-                onAddSource: _showAddMenu,
+                onAddSource: _isOhos ? null : _showAddMenu,
                 // 「所有」就是字面意思：不限源，已下载的也在里面。它和右边那栏
                 // 「下载完成视频」重着一批，这和「精选视频」与它重着是同一种关系
                 // ——全集里有子集，不是 bug。⛔ 别再加回排除口径，理由见

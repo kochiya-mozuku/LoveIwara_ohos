@@ -95,7 +95,9 @@ class CommonUtils {
     bool useGravityOrientation = false,
   }) async {
     try {
-      if (Platform.isAndroid || Platform.isIOS) {
+      if (Platform.isAndroid ||
+          Platform.isIOS ||
+          Platform.operatingSystem == 'ohos') {
         // XR 头显（Quest / Horizon OS 等）：App 是一块用户自己拖宽高的 2D 面板，
         // 任何固定方向请求都会让系统按该方向加信箱边、把面板宽度锁死。全屏在这里
         // 只需要沉浸模式铺满当前面板，方向一律不碰。
@@ -275,7 +277,9 @@ class CommonUtils {
   /// 这个方法会在横屏状态下根据重力感应在左右横屏之间切换
   static Future<void> switchLandscapeOrientationByGravity() async {
     try {
-      if (!Platform.isAndroid && !Platform.isIOS) {
+      if (!Platform.isAndroid &&
+          !Platform.isIOS &&
+          Platform.operatingSystem != 'ohos') {
         return; // 仅移动端支持
       }
 
@@ -871,6 +875,8 @@ class CommonUtils {
       return 'iOS';
     } else if (Platform.isAndroid) {
       return 'Android';
+    } else if (Platform.operatingSystem == 'ohos') {
+      return 'HarmonyOS';
     } else if (Platform.isWindows) {
       return 'Windows';
     } else if (Platform.isLinux) {

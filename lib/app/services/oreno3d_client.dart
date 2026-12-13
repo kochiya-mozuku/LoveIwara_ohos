@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart'
     show InAppWebViewController;
 import 'package:get/get.dart' hide Response;
@@ -49,7 +52,8 @@ class Oreno3dClient {
     return _webViewUserAgent ??= () async {
       if (!(GetPlatform.isAndroid ||
           GetPlatform.isIOS ||
-          GetPlatform.isMacOS)) {
+          GetPlatform.isMacOS ||
+          (!kIsWeb && Platform.operatingSystem == 'ohos'))) {
         return _fallbackUserAgent;
       }
       try {

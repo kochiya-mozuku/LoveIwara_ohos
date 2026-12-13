@@ -1097,6 +1097,7 @@ class SignatureService extends GetxService {
   static String _platformName() {
     if (Platform.isAndroid) return 'Android';
     if (Platform.isIOS) return 'iOS';
+    if (Platform.operatingSystem == 'ohos') return 'HarmonyOS';
     if (Platform.isWindows) return 'Windows';
     if (Platform.isMacOS) return 'macOS';
     if (Platform.isLinux) return 'Linux';

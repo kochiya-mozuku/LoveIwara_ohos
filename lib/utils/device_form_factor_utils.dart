@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -108,7 +111,9 @@ class DeviceFormFactorUtils {
   }
 
   static bool get isMobilePlatform =>
-      GetPlatform.isAndroid || GetPlatform.isIOS;
+      GetPlatform.isAndroid ||
+      GetPlatform.isIOS ||
+      (!kIsWeb && Platform.operatingSystem == 'ohos');
 
   static Future<bool> isPhone({bool refresh = false}) async {
     final deviceType = await resolveMobileDeviceType(refresh: refresh);

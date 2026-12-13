@@ -84,7 +84,6 @@ extension _LocalHomeSections on _LocalHomePageState {
       // ⛔ 这三个常量在这里**明写**而不是并进下面那条兜底：它们是这张表唯一
       // 会被编译器检查的地方，加一栏忘了接排序时，改常量的人至少要路过这一行。
       _LocalHomePageState._tabFolders ||
-      _LocalHomePageState._tabPinned ||
       _LocalHomePageState._tabDownloadedGalleries => (null, null, null),
       _ => (null, null, null),
     };
@@ -269,7 +268,7 @@ extension _LocalHomeSections on _LocalHomePageState {
         ),
         SliverToBoxAdapter(
           child: LocalRevealBox(
-            visible: candidates.isNotEmpty,
+            visible: !_LocalHomePageState._isOhos && candidates.isNotEmpty,
             // 退场途中画最后一次非空的那份（此刻的列表已经空了）。
             builder: (context, m) => SettledOpacity(
               opacity: m,
@@ -466,7 +465,7 @@ extension _LocalHomeSections on _LocalHomePageState {
           LocalSourceCardWidget.extentFor(context, metrics.cellWidth),
         ),
         delegate: SliverChildBuilderDelegate((context, index) {
-          if (index == _sources.length) {
+          if (!_LocalHomePageState._isOhos && index == _sources.length) {
             return Builder(
               builder: (cardContext) => LocalAddSourceCard(
                 enabled: !_addingSource,
@@ -496,9 +495,11 @@ extension _LocalHomeSections on _LocalHomePageState {
                 LocalMediaScanService.to.queuedSourceIds.contains(source.id),
             onOpen: () =>
                 appRouter.push(LocalFolderRoute.location(sourceId: source.id)),
-            onMenu: (anchorContext) => _openSourceMenu(anchorContext, source),
+            onMenu: _LocalHomePageState._isOhos
+                ? (_) {}
+                : (anchorContext) => _openSourceMenu(anchorContext, source),
           );
-        }, childCount: _sources.length + 1),
+        }, childCount: _LocalHomePageState._isOhos ? _sources.length : _sources.length + 1),
       ),
     );
   }

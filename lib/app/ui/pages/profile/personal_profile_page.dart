@@ -531,7 +531,7 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
 
   Future<void> _pickAndUploadAvatar() async {
     final uploadService = await UploadService.getInstance();
-    final files = await uploadService.pickImageFiles();
+    final files = await uploadService.pickImageFiles(allowMultiple: false);
     if (files.isEmpty) return;
 
     final file = files.first;
@@ -718,7 +718,7 @@ class _PersonalProfilePageState extends State<PersonalProfilePage> {
 
   Future<void> _pickAndUploadHeader() async {
     final uploadService = await UploadService.getInstance();
-    final files = await uploadService.pickImageFiles();
+    final files = await uploadService.pickImageFiles(allowMultiple: false);
     if (files.isEmpty) return;
 
     final file = files.first;

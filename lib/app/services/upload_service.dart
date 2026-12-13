@@ -125,7 +125,7 @@ class UploadService extends GetxService {
   }
 
   /// 选择多个图片文件
-  Future<List<File>> pickImageFiles() async {
+  Future<List<File>> pickImageFiles({bool allowMultiple = true}) async {
     try {
       if (Platform.isAndroid || Platform.isIOS) {
         // 移动平台使用 flutter_file_dialog，但只能选择单个文件
@@ -138,11 +138,15 @@ class UploadService extends GetxService {
         }
         return [File(filePath)];
       } else {
-        // 桌面平台使用 file_selector
+        // 桌面平台及鸿蒙使用 file_selector（鸿蒙端图片类型自动拉起系统图库选择器）
         const typeGroup = XTypeGroup(
           label: 'Images',
           extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'webm'],
         );
+        if (!allowMultiple) {
+          final file = await openFile(acceptedTypeGroups: [typeGroup]);
+          return file == null ? [] : [File(file.path)];
+        }
         final files = await openFiles(acceptedTypeGroups: [typeGroup]);
         return files.map((file) => File(file.path)).toList();
       }

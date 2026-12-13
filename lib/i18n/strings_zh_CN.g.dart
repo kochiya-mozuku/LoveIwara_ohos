@@ -925,8 +925,8 @@ class _TranslationsSettingsZhCn extends TranslationsSettingsEn {
 	@override String get autoEnterFullscreenKindSystemDesc => '让窗口管理器把窗口变成全屏';
 	@override String get autoEnterFullscreenKindApp => '应用全屏';
 	@override String get autoEnterFullscreenKindAppDesc => '窗口大小不变，整只应用变成播放器';
-	@override String get autoEnterPipOnLeave => '回桌面自动进小窗';
-	@override String get autoEnterPipOnLeaveDesc => '在视频详情页或全屏播放时，回到桌面或切到别的应用会自动缩成小窗。暂停时不会；开着应用锁或后台隐私模式时也不会';
+	@override String get autoEnterPipOnLeave => '后台悬浮窗播放';
+	@override String get autoEnterPipOnLeaveDesc => '切出应用时自动开启悬浮窗播放';
 	@override String get signature => '小尾巴';
 	@override String get enableSignature => '小尾巴启用';
 	@override String get enableSignatureDesc => '此配置决定回复时是否自动添加小尾巴';
@@ -6396,8 +6396,8 @@ extension on TranslationsZhCn {
 			'settings.autoEnterFullscreenKindSystemDesc' => '让窗口管理器把窗口变成全屏',
 			'settings.autoEnterFullscreenKindApp' => '应用全屏',
 			'settings.autoEnterFullscreenKindAppDesc' => '窗口大小不变，整只应用变成播放器',
-			'settings.autoEnterPipOnLeave' => '回桌面自动进小窗',
-			'settings.autoEnterPipOnLeaveDesc' => '在视频详情页或全屏播放时，回到桌面或切到别的应用会自动缩成小窗。暂停时不会；开着应用锁或后台隐私模式时也不会',
+			'settings.autoEnterPipOnLeave' => '后台悬浮窗播放',
+			'settings.autoEnterPipOnLeaveDesc' => '切出应用时自动开启悬浮窗播放',
 			'settings.signature' => '小尾巴',
 			'settings.enableSignature' => '小尾巴启用',
 			'settings.enableSignatureDesc' => '此配置决定回复时是否自动添加小尾巴',

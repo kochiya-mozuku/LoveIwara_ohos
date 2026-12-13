@@ -243,7 +243,8 @@ lgw.GlassQuality chromeGlassQuality(BuildContext context) {
       ? lgw.GlassQuality.standard
       : switch (defaultTargetPlatform) {
           TargetPlatform.windows ||
-          TargetPlatform.linux => lgw.GlassQuality.standard,
+          TargetPlatform.linux ||
+          TargetPlatform.ohos => lgw.GlassQuality.standard,
           _ => lgw.GlassQuality.premium,
         };
   final ceiling = lgw.GlassAdaptiveScopeData.maybeOf(context)?.effectiveQuality;
@@ -282,7 +283,8 @@ class _GlassQualityPolicy extends StatelessWidget {
     if (!enabled) return child;
     final desktop =
         defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux;
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.ohos;
     final fixedStandard =
         desktop || preference == GlassQualityPreference.standard;
     final fixedPremium =

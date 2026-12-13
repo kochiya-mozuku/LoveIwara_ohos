@@ -4,6 +4,8 @@ import 'dart:io';
 // 遮蔽 dart:io 的，判断磁盘 / 权限 / 占用类错误时必须用带前缀的那个。
 import 'dart:io' as io;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
 import 'package:i_iwara/app/models/download/download_task.model.dart';
@@ -1543,6 +1545,8 @@ class DownloadService extends GetxService {
     try {
       if (task.extData?.type == DownloadTaskExtDataType.gallery) {
         await _startGalleryDownload(task, cancelToken);
+      } else if (!kIsWeb && Platform.operatingSystem == 'ohos') {
+        await _runOhosNativeFileDownload(task, cancelToken);
       } else {
         await _runFileDownload(task, cancelToken);
       }
@@ -1576,6 +1580,190 @@ class DownloadService extends GetxService {
         _activeDownloads.remove(task.id);
       }
       _processQueue();
+    }
+  }
+
+  static const MethodChannel _ohosNativeDownloadChannel = MethodChannel(
+    'i_iwara/ohos_native_download',
+  );
+  bool _ohosDownloadChannelInitialized = false;
+  final Map<String, ({DownloadTask task, Completer<void> completer, CancelToken cancelToken})>
+      _ohosNativeTasks = {};
+  final Map<String, DateTime> _ohosLastDbUpdate = {};
+
+  static const Set<String> _ohosGalleryImageExts = {
+    '.jpg',
+    '.jpeg',
+    '.png',
+    '.webp',
+    '.gif',
+    '.bmp',
+    '.heic',
+    '.heif',
+    '.avif',
+  };
+
+  static bool _isImageFilePath(String filePath) {
+    final ext = path_lib.extension(filePath).toLowerCase();
+    return _ohosGalleryImageExts.contains(ext);
+  }
+
+  Future<void> _saveOhosImagesToGallery(List<String> filePaths) async {
+    if (kIsWeb || Platform.operatingSystem != 'ohos') return;
+    final imagePaths = filePaths.where(_isImageFilePath).toList();
+    if (imagePaths.isEmpty) return;
+    try {
+      await _ohosNativeDownloadChannel.invokeMethod<int>(
+        'saveImagesToGallery',
+        {'filePaths': imagePaths},
+      );
+    } catch (e) {
+      LogUtils.w('保存图片到鸿蒙系统图库失败: $e', 'DownloadService');
+    }
+  }
+
+  void _ensureOhosDownloadChannelInitialized() {
+    if (_ohosDownloadChannelInitialized) return;
+    _ohosDownloadChannelInitialized = true;
+    _ohosNativeDownloadChannel.setMethodCallHandler((call) async {
+      final args = (call.arguments as Map?)?.cast<String, dynamic>() ?? const {};
+      final taskId = args['taskId']?.toString() ?? '';
+      final entry = _ohosNativeTasks[taskId];
+      if (entry == null) return;
+      final task = entry.task;
+
+      if (call.method == 'onProgress') {
+        if (entry.cancelToken.isCancelled) return;
+        final downloaded = (args['downloadedBytes'] as num?)?.toInt() ?? 0;
+        final total = (args['totalBytes'] as num?)?.toInt() ?? -1;
+        task.downloadedBytes = downloaded;
+        if (total > 0) {
+          task.totalBytes = total;
+        }
+        _publishTask(task, 'progress');
+        final now = DateTime.now();
+        final lastDb = _ohosLastDbUpdate[taskId];
+        if (lastDb == null || now.difference(lastDb).inMilliseconds >= 1000) {
+          _ohosLastDbUpdate[taskId] = now;
+          try {
+            await repository.updateTask(task);
+          } catch (_) {}
+        }
+      } else if (call.method == 'onCompleted') {
+        _ohosNativeTasks.remove(taskId);
+        _ohosLastDbUpdate.remove(taskId);
+        if (entry.cancelToken.isCancelled) {
+          if (!entry.completer.isCompleted) entry.completer.complete();
+          return;
+        }
+        final finalSize = (args['finalSize'] as num?)?.toInt() ?? task.downloadedBytes;
+        task.status = DownloadStatus.completed;
+        if (finalSize > 0) {
+          task.totalBytes = finalSize;
+          task.downloadedBytes = finalSize;
+        } else if (task.totalBytes > 0) {
+          task.downloadedBytes = task.totalBytes;
+        }
+        task.completedAt = DateTime.now();
+        await _updateTaskStatus(task);
+        LogUtils.i('鸿蒙原生下载完成: ${task.fileName} ($finalSize bytes)', 'DownloadService');
+        if (_isImageFilePath(task.savePath)) {
+          unawaited(_saveOhosImagesToGallery([task.savePath]));
+        }
+        if (!entry.completer.isCompleted) entry.completer.complete();
+      } else if (call.method == 'onFailed') {
+        _ohosNativeTasks.remove(taskId);
+        _ohosLastDbUpdate.remove(taskId);
+        if (entry.cancelToken.isCancelled) {
+          if (!entry.completer.isCompleted) entry.completer.complete();
+          return;
+        }
+        final errMsg = args['error']?.toString() ?? '系统下载器任务失败';
+        task.status = DownloadStatus.failed;
+        _recordFailure(task, Exception(errMsg), message: errMsg);
+        await _updateTaskStatus(task);
+        LogUtils.e('鸿蒙原生下载失败: ${task.fileName} -> $errMsg', tag: 'DownloadService');
+        if (!entry.completer.isCompleted) entry.completer.complete();
+      }
+    });
+  }
+
+  /// 纯血鸿蒙单文件（视频 / 单图）下载：接入系统原生后台下载器 `request.agent`。
+  Future<void> _runOhosNativeFileDownload(
+    DownloadTask task,
+    CancelToken cancelToken,
+  ) async {
+    _ensureOhosDownloadChannelInitialized();
+    if (cancelToken.isCancelled) return;
+
+    task.status = DownloadStatus.downloading;
+    await _updateTaskStatus(task);
+
+    final completer = Completer<void>();
+    _ohosNativeTasks[task.id] = (
+      task: task,
+      completer: completer,
+      cancelToken: cancelToken,
+    );
+
+    bool cancelHandled = false;
+    cancelToken.whenCancel.then((_) {
+      if (cancelHandled) return;
+      cancelHandled = true;
+      final cleanup = () async {
+        _ohosNativeTasks.remove(task.id);
+        _ohosLastDbUpdate.remove(task.id);
+        try {
+          await _ohosNativeDownloadChannel.invokeMethod('cancel', {
+            'taskId': task.id,
+          });
+        } catch (e) {
+          LogUtils.w('取消鸿蒙原生下载失败: $e', 'DownloadService');
+        }
+        if (task.status != DownloadStatus.completed &&
+            task.status != DownloadStatus.failed) {
+          task.status = DownloadStatus.paused;
+          await _updateTaskStatus(task);
+        }
+        if (!completer.isCompleted) completer.complete();
+      }();
+      _cancelCleanupFutures[task.id] = cleanup;
+      cleanup.whenComplete(() => _cancelCleanupFutures.remove(task.id));
+    });
+
+    try {
+      String? proxyUrl;
+      try {
+        final configService = Get.find<ConfigService>();
+        final proxyEnabled = configService[ConfigKey.USE_PROXY] == true;
+        final rawProxy = (configService[ConfigKey.PROXY_URL] as String?)?.trim() ?? '';
+        if (proxyEnabled && rawProxy.isNotEmpty) {
+          proxyUrl = rawProxy.contains('://') ? rawProxy : 'http://$rawProxy';
+        }
+      } catch (_) {}
+
+      await _ohosNativeDownloadChannel.invokeMethod('start', {
+        'taskId': task.id,
+        'url': task.url,
+        'title': task.fileName,
+        'savePath': task.savePath,
+        'headers': <String, String>{
+          'User-Agent':
+              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+          'Referer': 'https://www.iwara.tv/',
+        },
+        if (proxyUrl != null) 'proxy': proxyUrl,
+      });
+
+      await completer.future;
+    } catch (e, s) {
+      _ohosNativeTasks.remove(task.id);
+      _ohosLastDbUpdate.remove(task.id);
+      if (cancelToken.isCancelled) return;
+      LogUtils.e('启动鸿蒙原生下载器失败: ${task.fileName}', tag: 'DownloadService', error: e, stackTrace: s);
+      task.status = DownloadStatus.failed;
+      _recordFailure(task, e);
+      await _updateTaskStatus(task);
     }
   }
 
@@ -3003,6 +3191,24 @@ class DownloadService extends GetxService {
       if (task.status == DownloadStatus.completed ||
           task.status == DownloadStatus.failed) {
         unawaited(MediaScanService.scan([task.savePath]));
+        if (!kIsWeb && Platform.operatingSystem == 'ohos') {
+          try {
+            final dir = Directory(task.savePath);
+            if (await dir.exists()) {
+              final imgFiles = dir
+                  .listSync(recursive: true)
+                  .whereType<File>()
+                  .map((f) => f.path)
+                  .where(_isImageFilePath)
+                  .toList();
+              if (imgFiles.isNotEmpty) {
+                unawaited(_saveOhosImagesToGallery(imgFiles));
+              }
+            }
+          } catch (e) {
+            LogUtils.w('扫描鸿蒙图库下载目录失败: $e', 'DownloadService');
+          }
+        }
       }
 
       // 这一轮到此已经收尾：先交还并发位、让排队的接上，别让下面那 1 秒

@@ -13,7 +13,7 @@ version: 0.9.0+6
 
 environment:
   sdk: ^3.8.0
-  flutter: 3.50.1
+  flutter: '>=3.50.0'
 
 dependencies:
   flutter:
@@ -38,6 +38,12 @@ dependencies:
   win32_registry: ^3.0.3
   logger: ^2.5.0
   flutter_secure_storage: ^11.2.0
+  # OpenHarmony 端安全存储联邦实现（flutter_secure_storage br_v11.2.0_ohos_dev 需显式引入）
+  flutter_secure_storage_ohos:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_flutter_secure_storage.git
+      path: flutter_secure_storage_ohos
+      ref: br_v11.2.0_ohos_dev
   get_storage: ^2.1.1
   cached_network_image: ^4.0.4
   # 空间画廊：Dart 替原生下载图库文件到本机缓存（与 cached_network_image 同一只缓存），要直接用 DefaultCacheManager。
@@ -213,5 +219,138 @@ dependency_overrides:
   # 求值时直接报错。本地拷一份只改这一行，上游发了修好的正式版就删掉这条。
   flutter_inappwebview_android:
     path: packages/flutter_inappwebview_android
+
+  # === HarmonyOS NEXT (OHOS) 适配覆写 ===
+  # 1. 纯 Dart UI 包补齐 TargetPlatform.ohos 穷举分支
+  material_ui:
+    path: packages/material_ui
+  cupertino_ui:
+    path: packages/cupertino_ui
+  extended_text_field:
+    path: packages/extended_text_field
+  liquid_glass_widgets:
+    path: packages/liquid_glass_widgets
+
+  # 2. OpenHarmony-TPC 官方 Flutter 基础插件（sparse 提取至本地以规避 Windows 260 字符路径限制）
+  path_provider:
+    path: packages/ohos_flutter_packages/path_provider
+  path_provider_ohos:
+    path: packages/ohos_flutter_packages/path_provider_ohos
+  url_launcher:
+    path: packages/ohos_flutter_packages/url_launcher
+  url_launcher_ohos:
+    path: packages/ohos_flutter_packages/url_launcher_ohos
+  file_selector:
+    path: packages/ohos_flutter_packages/file_selector
+  file_selector_ohos:
+    path: packages/ohos_flutter_packages/file_selector_ohos
+  local_auth:
+    path: packages/ohos_flutter_packages/local_auth
+  local_auth_ohos:
+    path: packages/ohos_flutter_packages/local_auth_ohos
+
+  # 3. OpenHarmony-SIG Flutter Community Plus 插件
+  battery_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins.git
+      path: packages/battery_plus/battery_plus
+      ref: br_battery_plus-v7.0.0_ohos
+  connectivity_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins.git
+      path: packages/connectivity_plus/connectivity_plus
+      ref: br_connectivity_plus-v7.0.0_ohos
+  device_info_plus:
+    path: packages/ohos_plus_plugins/device_info_plus
+  network_info_plus:
+    path: packages/ohos_plus_plugins/network_info_plus
+  package_info_plus:
+    path: packages/ohos_plus_plugins/package_info_plus
+  sensors_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_plus_plugins.git
+      path: packages/sensors_plus/sensors_plus
+      ref: br_sensors_plus-v7.0.0_ohos
+  share_plus:
+    path: packages/ohos_plus_plugins/share_plus
+
+  # 4. OpenHarmony-SIG 核心三方插件（视频播放 / WebView / 安全存储 / 权限 / 数据库等）
+  media_kit:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_media_kit.git
+      path: media_kit
+      ref: br_v1.2.6_ohos
+  media_kit_video:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_media_kit.git
+      path: media_kit_video
+      ref: br_v1.2.6_ohos
+  media_kit_libs_video:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_media_kit.git
+      path: libs/universal/media_kit_libs_video
+      ref: br_v1.2.6_ohos
+  media_kit_libs_ohos_video:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_media_kit.git
+      path: libs/ohos/media_kit_libs_ohos_video
+      ref: br_v1.2.6_ohos
+  media_kit_libs_windows_video:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_media_kit.git
+      path: libs/windows/media_kit_libs_windows_video
+      ref: br_v1.2.6_ohos
+  flutter_inappwebview:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_inappwebview.git
+      path: flutter_inappwebview
+      ref: br_v6.1.5_ohos
+  flutter_inappwebview_platform_interface:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_inappwebview.git
+      path: flutter_inappwebview_platform_interface
+      ref: br_v6.1.5_ohos
+  flutter_secure_storage:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_flutter_secure_storage.git
+      path: flutter_secure_storage
+      ref: br_v11.2.0_ohos_dev
+  permission_handler:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_permission_handler.git
+      path: permission_handler
+      ref: br_v13.0.2_ohos_dev
+  sqflite:
+    git:
+      url: https://gitcode.com/openharmony-sig/flutter_sqflite.git
+      path: sqflite
+      ref: br_v2.4.2_ohos
+  wakelock_plus:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_wakelock_plus.git
+      path: wakelock_plus
+      ref: br_v1.4.0_ohos
+  # wakelock_plus / device_info_plus / local_auth_ohos 鸿蒙分支声明了旧版传递依赖约束
+  win32: ^6.4.0
+  win32_registry: ^3.0.3
+  intl: ^0.20.3
+  open_file:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_open_file.git
+      path: open_file
+      ref: br_v4.0.0_ohos_dev
+  app_links:
+    git:
+      url: https://gitcode.com/openharmony-sig/fluttertpc_app_links.git
+      path: app_links
+      ref: br_7.2.2_ohos_dev
+
+hooks:
+  user_defines:
+    sqlite3:
+      # 鸿蒙端禁用 sqlite3 默认下载的 Linux glibc 版 libsqlite3.so，
+      # 改为加载 ohos/entry/libs/arm64-v8a/libsqlite3.so（使用 OHOS NDK musl 交叉编译）。
+      source: system
+      name: sqlite3
 
 license: MIT

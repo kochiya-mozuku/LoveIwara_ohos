@@ -1,0 +1,9 @@
+
+{
+  "modelVersion": "5.1.0",
+  "dependencies": {
+  },
+  "properties": {
+    "TARGET_PLATFORM": "ohos-arm64"
+  }
+}
