@@ -12,10 +12,9 @@ One codebase → Android · Meta Quest · Windows · macOS · Linux · iOS · Ha
 
 [LoveIwara](https://github.com/FoxSensei001/LoveIwara) 的 OpenHarmony 移植版, 详见原库
 
-# 下载
 
+# 下载
 [Release](https://github.com/kochiya-mozuku/LoveIwara_ohos/releases)
 
 # 致谢
-
 原仓库各贡献者 (列表见原仓库)
