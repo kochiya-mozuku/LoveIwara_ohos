@@ -6,6 +6,14 @@
       "abiFilters": [
         "arm64-v8a"
       ]
+    },
+    "nativeLib": {
+      "filter": {
+        "excludes": [
+          "**/x86_64/**",
+          "**/armeabi-v7a/**"
+        ]
+      }
     }
   },
   "targets": [
