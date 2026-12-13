@@ -2004,6 +2004,8 @@ class MyVideoStateController extends GetxController
         volumeController = VolumeController.instance;
         volumeController?.showSystemUI = false;
         _bindSystemVolumeListener();
+      } else if (OhosMediaSession.isSupported) {
+        _bindSystemVolumeListener();
       }
 
       // 本地视频模式：直接初始化本地视频播放，不需要网络请求
@@ -2061,6 +2063,16 @@ class MyVideoStateController extends GetxController
           save: true,
         );
         LogUtils.d('使用系统音量: $currentVolume', 'MyVideoStateController');
+      } else if (OhosMediaSession.isSupported) {
+        // 鸿蒙端绑定系统媒体音量，播放器内部保持 100% 满增益，由系统音量控制实际响度
+        await player.setVolume(100);
+        double currentVolume = await OhosMediaSession.getSystemVolume();
+        _configService.setSetting(
+          ConfigKey.VOLUME_KEY,
+          currentVolume,
+          save: true,
+        );
+        LogUtils.d('使用鸿蒙系统音量: $currentVolume', 'MyVideoStateController');
       } else {
         // 桌面平台：根据“记住音量”配置决定使用上次音量还是默认音量（仅 PC 生效）
         bool keepLastVolume = _configService[ConfigKey.KEEP_LAST_VOLUME_KEY];
@@ -5999,6 +6011,8 @@ class MyVideoStateController extends GetxController
     _isAdjustingVolumeByGesture = true;
     if (GetPlatform.isAndroid || GetPlatform.isIOS) {
       volumeController?.setVolume(volume);
+    } else if (OhosMediaSession.isSupported) {
+      unawaited(OhosMediaSession.setSystemVolume(volume));
     } else {
       player.setVolume(volume * 100);
     }
@@ -6754,6 +6768,19 @@ class MyVideoStateController extends GetxController
   }
 
   void _bindSystemVolumeListener() {
+    if (OhosMediaSession.isSupported) {
+      _volumeListenerDisposer = OhosMediaSession.listenSystemVolume((volume) {
+        if (isLongPressing.value ||
+            isSlidingVolumeZone.value ||
+            isSlidingBrightnessZone.value) {
+          return;
+        }
+        if (!_isAdjustingVolumeByGesture) {
+          _configService.setSetting(ConfigKey.VOLUME_KEY, volume, save: true);
+        }
+      });
+      return;
+    }
     if (!GetPlatform.isAndroid && !GetPlatform.isIOS) return;
     _volumeListenerDisposer = volumeController?.addListener((volume) {
       if (isLongPressing.value ||

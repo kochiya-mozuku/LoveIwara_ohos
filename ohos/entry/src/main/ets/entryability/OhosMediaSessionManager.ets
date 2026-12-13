@@ -6,6 +6,7 @@ import {
   MethodResult,
 } from '@ohos/flutter_ohos';
 import { avSession } from '@kit.AVSessionKit';
+import { audio } from '@kit.AudioKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { wantAgent, WantAgent } from '@kit.AbilityKit';
 import { PiPWindow, window } from '@kit.ArkUI';
@@ -63,11 +64,65 @@ export class OhosMediaSessionManager implements MethodCallHandler {
   private lastSentPipSurfaceId: string = '';
   private pipWidth: number = 1280;
   private pipHeight: number = 720;
+  private volumeManager: audio.AudioVolumeManager | null = null;
+  private minMediaVolume: number = 0;
+  private maxMediaVolume: number = 15;
 
   constructor(context: common.UIAbilityContext, messenger: BinaryMessenger) {
     this.context = context;
     this.channel = new MethodChannel(messenger, CHANNEL_NAME);
     this.channel.setMethodCallHandler(this);
+    this.initSystemVolumeMonitor();
+  }
+
+  private initSystemVolumeMonitor(): void {
+    try {
+      const vm = audio.getAudioManager().getVolumeManager();
+      this.volumeManager = vm;
+      const minV = vm.getMinVolumeByStream(audio.StreamUsage.STREAM_USAGE_MUSIC);
+      const maxV = vm.getMaxVolumeByStream(audio.StreamUsage.STREAM_USAGE_MUSIC);
+      if (maxV > minV) {
+        this.minMediaVolume = minV;
+        this.maxMediaVolume = maxV;
+      }
+      vm.on('volumeChange', (event: audio.VolumeEvent) => {
+        if (event.volumeType === audio.AudioVolumeType.MEDIA) {
+          const span = this.maxMediaVolume - this.minMediaVolume;
+          const normalized = span > 0
+            ? Math.max(0, Math.min(1, (event.volume - this.minMediaVolume) / span))
+            : 0;
+          const payload: Record<string, Object> = { 'volume': normalized };
+          this.channel.invokeMethod('onSystemVolumeChanged', payload);
+        }
+      });
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'initSystemVolumeMonitor failed: %{public}s', String(e));
+    }
+  }
+
+  private getSystemVolumeNormalized(): number {
+    try {
+      const vm = this.volumeManager ?? audio.getAudioManager().getVolumeManager();
+      this.volumeManager = vm;
+      const cur = vm.getVolumeByStream(audio.StreamUsage.STREAM_USAGE_MUSIC);
+      const span = this.maxMediaVolume - this.minMediaVolume;
+      if (span <= 0) {
+        return 0.5;
+      }
+      return Math.max(0, Math.min(1, (cur - this.minMediaVolume) / span));
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'getSystemVolume failed: %{public}s', String(e));
+      return 0.5;
+    }
+  }
+
+  private setSystemVolumeNormalized(volume: number): void {
+    const clamped = Math.max(0, Math.min(1, volume));
+    const span = this.maxMediaVolume - this.minMediaVolume;
+    const rawLevel = this.minMediaVolume + clamped * span;
+    // 保留两位小数，平滑触发 AVVolumePanel 更新系统媒体音量
+    const targetLevel = Math.round(rawLevel * 100) / 100;
+    AppStorage.setOrCreate<number>('ohos_system_volume_level', targetLevel);
   }
 
   public setMainWindow(win: window.Window): void {
@@ -163,6 +218,12 @@ export class OhosMediaSessionManager implements MethodCallHandler {
           hilog.warn(0x0000, TAG, 'stopSession failed: %{public}s', String(err));
           result.success(false);
         });
+    } else if (call.method === 'getSystemVolume') {
+      result.success(this.getSystemVolumeNormalized());
+    } else if (call.method === 'setSystemVolume') {
+      const volume = Number(call.argument('volume') ?? 0.5);
+      this.setSystemVolumeNormalized(volume);
+      result.success(true);
     } else {
       result.notImplemented();
     }

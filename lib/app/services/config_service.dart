@@ -70,6 +70,20 @@ class ConfigService extends GetxService {
     _db = DatabaseService().database;
     await _loadSettings();
 
+    // 迁移存量用户库中旧的上游仓库地址到当前鸿蒙 Fork 仓库
+    for (final repoKey in const [
+      ConfigKey.REMOTE_REPO_URL,
+      ConfigKey.REMOTE_REPO_RELEASE_URL,
+      ConfigKey.REMOTE_REPO_UPDATE_LOGS_YAML_URL,
+    ]) {
+      final current = settings[repoKey]?.value?.toString() ?? '';
+      if (current.contains('FoxSensei001/i_iwara') ||
+          current.contains('FoxSensei001/LoveIwara')) {
+        settings[repoKey]!.value = repoKey.defaultValue;
+        await saveSetting(repoKey, repoKey.defaultValue);
+      }
+    }
+
     // 检查隐私模式（仅在安卓下执行）
     if (settings[ConfigKey.ACTIVE_BACKGROUND_PRIVACY_MODE]!.value == true &&
         GetPlatform.isAndroid) {
@@ -1039,13 +1053,13 @@ extension ConfigKeyExtension on ConfigKey {
       case ConfigKey.THEATER_MODE_KEY:
         return true;
       case ConfigKey.REMOTE_REPO_RELEASE_URL:
-        return 'https://github.com/FoxSensei001/i_iwara/releases';
+        return 'https://github.com/kochiya-mozuku/LoveIwara_ohos/releases';
       case ConfigKey.REMOTE_REPO_URL:
-        return 'https://github.com/FoxSensei001/i_iwara';
+        return 'https://github.com/kochiya-mozuku/LoveIwara_ohos';
       case ConfigKey.SETTINGS_SELECTED_INDEX_KEY:
         return 0;
       case ConfigKey.REMOTE_REPO_UPDATE_LOGS_YAML_URL:
-        return 'https://raw.githubusercontent.com/FoxSensei001/i_iwara/master/update_logs.yaml';
+        return 'https://raw.githubusercontent.com/kochiya-mozuku/LoveIwara_ohos/master/update_logs.yaml';
       case ConfigKey.IGNORED_VERSION:
         return '';
       case ConfigKey.LAST_CHECK_UPDATE_TIME:

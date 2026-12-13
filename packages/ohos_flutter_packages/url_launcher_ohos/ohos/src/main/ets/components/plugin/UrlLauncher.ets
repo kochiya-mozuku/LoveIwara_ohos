@@ -333,10 +333,9 @@ export class UrlLauncher implements UrlLauncherApi {
   openUrlInWebView(url: string, options: WebViewOptions, browserOptions: BrowserOptions): boolean {
     let headers = options.getHeaders();
     if (!headers.has('harmony_browser_page')) {
-      promptAction.showToast({
-        message: '请在 launch 函数的 headers 参数中添加 harmony_browser_page 和对应的值，并在鸿蒙工程中增加对应的页面和配置路由',
-      });
-      return false;
+      Log.i(TAG, 'harmony_browser_page not set, falling back to system browser for: ' + url);
+      this.ensureContext();
+      return this.launchWeb(url, headers);
     }
     let harmonyBrowserPage = headers.get('harmony_browser_page');
 

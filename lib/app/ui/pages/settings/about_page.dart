@@ -23,6 +23,13 @@ class AboutPage extends StatefulWidget {
 }
 
 class _AboutPageState extends State<AboutPage> {
+  static const String _repoUrl =
+      'https://github.com/kochiya-mozuku/LoveIwara_ohos';
+  static const String _releasesUrl =
+      'https://github.com/kochiya-mozuku/LoveIwara_ohos/releases';
+  static const String _issuesUrl =
+      'https://github.com/kochiya-mozuku/LoveIwara_ohos/issues';
+
   final VersionService _versionService = Get.find();
   final ConfigService _configService = Get.find();
 
@@ -37,9 +44,9 @@ class _AboutPageState extends State<AboutPage> {
   }
 
   Future<void> _openReleaseUrl() async {
-    final url = Uri.parse(_configService[ConfigKey.REMOTE_REPO_RELEASE_URL]);
+    final url = Uri.parse(_releasesUrl);
     if (await canLaunchUrl(url)) {
-      await launchUrl(url);
+      await launchUrl(url, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -155,6 +162,14 @@ class _AboutPageState extends State<AboutPage> {
             Text(
               CommonConstants.applicationNickname,
               style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'HarmonyOS NEXT · kochiya-mozuku/LoveIwara_ohos',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Obx(
@@ -332,10 +347,12 @@ class _AboutPageState extends State<AboutPage> {
           ListTile(
             leading: const Icon(Icons.code),
             title: Text(t.settings.projectHome),
-            subtitle: const Text('GitHub'),
+            subtitle: const Text('GitHub · kochiya-mozuku/LoveIwara_ohos'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () =>
-                launchUrl(Uri.parse(_configService[ConfigKey.REMOTE_REPO_URL])),
+            onTap: () => launchUrl(
+              Uri.parse(_repoUrl),
+              mode: LaunchMode.externalApplication,
+            ),
           ),
           const Divider(height: 1),
           ListTile(
@@ -344,7 +361,8 @@ class _AboutPageState extends State<AboutPage> {
             subtitle: const Text('Releases'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => launchUrl(
-              Uri.parse(_configService[ConfigKey.REMOTE_REPO_RELEASE_URL]),
+              Uri.parse(_releasesUrl),
+              mode: LaunchMode.externalApplication,
             ),
           ),
           const Divider(height: 1),
@@ -354,7 +372,19 @@ class _AboutPageState extends State<AboutPage> {
             subtitle: const Text('Issues'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => launchUrl(
-              Uri.parse('${_configService[ConfigKey.REMOTE_REPO_URL]}/issues'),
+              Uri.parse(_issuesUrl),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.call_split),
+            title: const Text('Upstream'),
+            subtitle: const Text('FoxSensei001/LoveIwara'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => launchUrl(
+              Uri.parse('https://github.com/FoxSensei001/LoveIwara'),
+              mode: LaunchMode.externalApplication,
             ),
           ),
           const Divider(height: 1),

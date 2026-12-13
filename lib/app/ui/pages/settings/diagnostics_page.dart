@@ -1031,7 +1031,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
   Future<void> _reportBug() async {
     final uri = Uri.parse(
-      'https://github.com/FoxSensei001/LoveIwara/issues/new',
+      'https://github.com/kochiya-mozuku/LoveIwara_ohos/issues/new',
     );
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);

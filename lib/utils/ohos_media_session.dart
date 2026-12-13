@@ -45,6 +45,42 @@ class OhosMediaSession {
   static String _currentCoverUrl = '';
 
   static final List<StreamSubscription<dynamic>> _subs = [];
+  static final StreamController<double> _volumeStreamController =
+      StreamController<double>.broadcast();
+
+  /// 获取鸿蒙系统当前媒体音量（0.0 ~ 1.0）
+  static Future<double> getSystemVolume() async {
+    if (!isSupported) return 0.5;
+    _ensureHandler();
+    try {
+      final result = await _channel.invokeMethod<num>('getSystemVolume');
+      return (result?.toDouble() ?? 0.5).clamp(0.0, 1.0);
+    } catch (e) {
+      LogUtils.w('获取鸿蒙系统音量失败: $e', _tag);
+      return 0.5;
+    }
+  }
+
+  /// 设置鸿蒙系统媒体音量（0.0 ~ 1.0），底层经 AVVolumePanel 驱动
+  static Future<void> setSystemVolume(double volume) async {
+    if (!isSupported) return;
+    _ensureHandler();
+    try {
+      await _channel.invokeMethod('setSystemVolume', {
+        'volume': volume.clamp(0.0, 1.0),
+      });
+    } catch (e) {
+      LogUtils.w('设置鸿蒙系统音量失败: $e', _tag);
+    }
+  }
+
+  /// 监听鸿蒙系统实体音量键变化
+  static StreamSubscription<double> listenSystemVolume(
+    void Function(double) onVolume,
+  ) {
+    _ensureHandler();
+    return _volumeStreamController.stream.listen(onVolume);
+  }
 
   static void _ensureHandler() {
     if (_handlerInstalled) return;
@@ -83,6 +119,11 @@ class OhosMediaSession {
           width: width,
           height: height,
         );
+      } else if (call.method == 'onSystemVolumeChanged') {
+        final vol = (args['volume'] as num?)?.toDouble();
+        if (vol != null) {
+          _volumeStreamController.add(vol.clamp(0.0, 1.0));
+        }
       }
       return null;
     });
